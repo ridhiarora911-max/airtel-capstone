@@ -12,7 +12,18 @@ def guard(text):
         return "repeated_chars"
     return "allow"
 
+class RateLimiter:
+    def __init__(self, max_calls=10, window_seconds=60):
+        self.max_calls = max_calls
+        self.window_seconds = window_seconds
+        self.times = []
 
+    def allow(self, timestamp):
+        recent = [t for t in self.times if t > timestamp - self.window_seconds]
+        if len(recent) < self.max_calls:
+            self.times.append(timestamp)
+            return True
+        return False
 if __name__ == "__main__":
     import os
     import pandas as pd
@@ -28,3 +39,11 @@ if __name__ == "__main__":
     os.makedirs("outputs", exist_ok=True)
     results.to_csv("outputs/guard_results.csv", index=False)
     print(results["pass"].sum(), "of", len(results), "passed")
+    limiter = RateLimiter()
+    times = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 59, 60, 61, 70]
+    limits = []
+    for i, t in enumerate(times):
+        limits.append({"index": i, "timestamp": t, "allowed": limiter.allow(t)})
+    limits = pd.DataFrame(limits)
+    limits.to_csv("outputs/rate_limit_results.csv", index=False)
+    print(limits["allowed"].sum(), "of", len(limits), "allowed")
