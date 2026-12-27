@@ -6,6 +6,7 @@ Churn prediction model and customer care assistant built with Python and SQL, us
 ```
 pip install -r requirements.txt
 python generate_data.py
+python part_a_ingest.py
 python guards.py
 python rag.py
 ```
