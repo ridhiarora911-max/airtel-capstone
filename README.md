@@ -52,3 +52,21 @@ In q05, UNION ALL gives 1,501 and UNION gives 1,261, because 240 subscribers rai
 - unique_phone: stops two subscribers sharing a phone number; otherwise the team could call the wrong person.
 - not_null_name: stops a subscriber without a name; otherwise the care agent could not identify or greet them.
 - fk_unknown_subscriber: stops a ticket for a customer who does not exist; otherwise ticket totals would include orphan records.
+## D-1
+
+retention_offer_declined (single-feature AUC 0.923) and cancellation_reason (1.000) are leaks. Both are recorded during the cancellation process, so they are not known when we need to predict who will leave. In production I would check when each column is filled in, and flag any single column with an AUC of 0.90 or higher.
+
+## D-2
+
+I would ship logistic regression (CV AUC 0.878, range 0.823 to 0.934; train accuracy 0.902, CV accuracy 0.898). I rejected rf_100 because it fits the training data perfectly (1.000) but scores 0.891 in cross-validation, with a lower AUC of 0.851. I rejected knn_k3 because its AUC is only 0.735. The cost of my choice is that it mainly captures simple straight-line effects and may miss interactions between features.
+
+## D-3
+
+With no correction, accuracy is 0.885 and recall is 0.348. class_weight_balanced raises recall to 0.758 but accuracy falls to 0.791, and SMOTE gives similar results (accuracy 0.793, recall 0.742). I would ship the uncorrected model with a lower threshold of 0.30, which earns INR 27,160. At the 0.5 cut-off, class weighting earns INR 17,000. The cost of my choice is that some churners are still missed (29 of 66).
+## D-4
+
+Choosing the net-value threshold (0.30, INR 27,160) instead of the F1-optimal threshold (0.25, INR 26,700) gains INR 460 on the 478 test subscribers, so using the F1 threshold would lose that amount. If the contact cost doubled to INR 1,000, the best threshold in the grid would move to 0.70 (INR 8,880), while keeping 0.30 would lose INR 7,840. Since 0.70 is the last value tested, the true best threshold could be higher.
+
+## D-5
+
+First, the team should watch for falling data usage and contact those subscribers early, because usage_change_pct has a coefficient of -0.940, so a drop in usage is linked to higher churn risk. Second, the team should offer month-to-month subscribers a longer contract, because contract_one-year (-0.434) and contract_two-year (-0.559) are linked to lower risk. These coefficients do not prove cause: moving someone to a longer contract may not by itself stop them leaving.

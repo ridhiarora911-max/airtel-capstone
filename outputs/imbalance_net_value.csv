@@ -1,0 +1,4 @@
+strategy,tp,contacted,net_value_inr
+none,23,35,21140.0
+class_weight_balanced,50,134,17000.0
+smote,49,131,16820.0
