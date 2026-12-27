@@ -14,6 +14,8 @@ python run_queries.py
 python part_b_reconcile.py
 python guards.py
 python rag.py
+python part_c_stats.py
+pytest -q tests/test_charts.py > outputs/pytest_charts.txt
 pytest -q tests/test_app.py > outputs/pytest_app.txt
 ```
 
@@ -52,6 +54,27 @@ In q05, UNION ALL gives 1,501 and UNION gives 1,261, because 240 subscribers rai
 - unique_phone: stops two subscribers sharing a phone number; otherwise the team could call the wrong person.
 - not_null_name: stops a subscriber without a name; otherwise the care agent could not identify or greet them.
 - fk_unknown_subscriber: stops a ticket for a customer who does not exist; otherwise ticket totals would include orphan records.
+## C-1
+
+- T1: H0: the mean resolution time is 24 hours. H1: it is not. I used a one-sample t-test because one mean is compared with a fixed target. Reject H0: tickets do not average the promised 24 hours (the mean is 26.07).
+- T2: H0: weekday and weekend means are equal. H1: they differ. I used a two-sample t-test because these are two independent groups. Fail to reject H0: there is no clear weekday and weekend difference.
+- T3: H0: the mean change per agent is 0. H1: it is not 0. I used a paired t-test because the same agents are measured twice. Reject H0: agents were faster after the training period.
+- T4: H0: the four metro cities have equal means. H1: at least one differs. I used ANOVA because there are more than two groups. Reject H0: resolution time differs between cities.
+- T5: H0: channel does not depend on city. H1: it does. I used a chi-square test because this is a table of counts. Reject H0: channel mix differs by city.
+
+## C-2
+
+The Type I error rate was 0.069 with 40 tickets and 0.056 with 160. Power at a true mean of 28 hours was 0.26 with 40 tickets and 0.89 with 160. Moving to 160 means reviewing 120 extra tickets per study, but a real delay is much less likely to be missed.
+
+## C-3
+
+- City bar chart, for care managers: "Hyderabad is slowest at 30.1 hours on average". Bars make cities easy to compare.
+- Histogram, for the operations team: "Half of closed tickets are resolved within 21.9 hours". A histogram shows the spread and the long tail of slow tickets.
+- Correlation heatmap, for analysts: "usage_change_pct has the strongest link with churn (r = -0.30)". A heatmap shows many relationships at once.
+
+## C-4
+
+I would use the IQR 1.5 rule, which sends 160 tickets for manual review. The stricter IQR 3.0 rule sends only 34 and would miss many slow tickets. The looser IQR 1.0 rule sends 254, which means 94 more reviews. The z-score 3 rule sends 64.
 ## D-1
 
 retention_offer_declined (single-feature AUC 0.923) and cancellation_reason (1.000) are leaks. Both are recorded during the cancellation process, so they are not known when we need to predict who will leave. In production I would check when each column is filled in, and flag any single column with an AUC of 0.90 or higher.
