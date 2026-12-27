@@ -12,11 +12,14 @@ python schema_check.py
 python build_db.py
 python run_queries.py
 python part_b_reconcile.py
+python part_d_model.py
 python guards.py
 python rag.py
 python part_c_stats.py
 pytest -q tests/test_charts.py > outputs/pytest_charts.txt
 pytest -q tests/test_app.py > outputs/pytest_app.txt
+python part_e_extract.py
+python part_e_queue.py
 ```
 
 ## E-2
@@ -93,3 +96,36 @@ Choosing the net-value threshold (0.30, INR 27,160) instead of the F1-optimal th
 ## D-5
 
 First, the team should watch for falling data usage and contact those subscribers early, because usage_change_pct has a coefficient of -0.940, so a drop in usage is linked to higher churn risk. Second, the team should offer month-to-month subscribers a longer contract, because contract_one-year (-0.434) and contract_two-year (-0.559) are linked to lower risk. These coefficients do not prove cause: moving someone to a longer contract may not by itself stop them leaving.
+## E-1
+
+The second attempt raises accepted tickets from 230 to 293, but mean attempts rise from 1.0000 to 1.2333. The third attempt accepts nothing more (still 293) and raises mean attempts to 1.2567, so I ship max_attempts=2. The 7 rejected tickets never return JSON, so they need to go to a person for manual handling. Cleaning the prompt text cut it from 30,747 to 28,469 characters (7.41%).
+
+## E-4
+
+The risk-aware queue has a churn rate of 0.6087 against 0.12 for the urgency-only queue, a lift of 4.39 over the base rate of 0.1386. It pushes down the 17 Low-band tickets that the urgency-only queue included, so those customers wait longer. I would ship the urgency-only queue if the business promised to serve urgent tickets strictly in order of arrival, whatever the customer's churn risk.
+
+## Trade-off ledger
+
+| Answer | Alternatives compared | Measured numbers and file | Choice | What it costs |
+|---|---|---|---|---|
+| A-2 | plan median, global mean, global median | MAE 50.25, 194.38, 187.15 (outputs/imputation_experiment.csv) | plan median | needs a correct plan ID |
+| B-1 | SQLite, pandas, DuckDB | q08: 0.1682, 0.1097, 0.0159 s (outputs/engine_comparison.csv) | DuckDB | one more library |
+| C-2 | 40 or 160 tickets | power 0.26 or 0.89 (outputs/error_rates.csv) | 160 | 120 more tickets per study |
+| C-4 | IQR 1.0, 1.5, 3.0, z-score 3 | 254, 160, 34, 64 (outputs/outliers.csv) | IQR 1.5 | 96 more reviews than z-score |
+| D-2 | logistic regression, rf_100, knn_k3 | AUC 0.878, 0.851, 0.735 (outputs/model_comparison.csv) | logistic regression | may miss interactions |
+| D-3 | none, class weight, SMOTE | recall 0.348, 0.758, 0.742 (outputs/imbalance_comparison.csv) | none, with threshold 0.30 | misses 29 of 66 churners |
+| D-4 | threshold 0.30 or 0.25 | INR 27,160 or 26,700 (outputs/chosen_threshold.json) | 0.30 | catches fewer churners than 0.25 |
+| E-1 | 1, 2 or 3 attempts | accepted 230, 293, 293 (outputs/extraction_tradeoff.csv) | 2 | more model calls |
+| E-2 | threshold 0.15 or 0.30 | wrong answers 3 or 0 (outputs/retrieval_eval.csv) | 0.30 | 3 more over-refusals |
+| E-4 | urgency only or risk aware | churn rate 0.12 or 0.6087 (outputs/queue_evaluation.json) | risk aware | Low-risk customers wait longer |
+
+## Decision memo
+
+I recommend that the care team use the risk-aware queue to decide whom to call first. Churn risk comes from logistic regression (cross-validated AUC 0.878). Contact subscribers at a threshold of 0.30, worth INR 27,160 on the 478 test subscribers. The top 25 tickets have a churn rate of 0.6087, which is 4.39 times the base rate.
+
+For ticket reading, use max_attempts=2 (293 of 300 accepted) and send the other 7 to a person. For answers, use article chunks, k=3 and threshold 0.30: 19 correct answers, 10 correct refusals and no wrong answers on 40 test questions.
+
+Three biggest risks:
+1. The data is synthetic, so results may not hold for real customers.
+2. The language and embedding models are simple stand-ins that match words, not meaning.
+3. The retrieval settings were chosen and measured on the same 40 questions, so real accuracy may be lower.
