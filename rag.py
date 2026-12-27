@@ -74,3 +74,42 @@ grid = pd.DataFrame(grid)
 os.makedirs("outputs", exist_ok=True)
 grid.to_csv("outputs/retrieval_eval.csv", index=False)
 print(grid.to_string(index=False))
+import json
+
+safe = grid[grid["wrong_answers"] == 0].copy()
+safe["total"] = safe["correct_answers"] + safe["correct_refusals"]
+best = safe.sort_values(["total", "threshold", "k"], ascending=[False, False, True]).iloc[0]
+
+def hit_at_1(chunks):
+    answerable = questions[questions["gold_article_id"] != ""]
+    hits = 0
+    for _, row in answerable.iterrows():
+        order, sims = search(row["question"], chunks)
+        if chunks[order[0]]["article_id"] == row["gold_article_id"]:
+            hits += 1
+    return hits / len(answerable)
+
+choice = {"strategy": best["strategy"], "k": int(best["k"]), "threshold": float(best["threshold"]),
+          "hit_at_1_article": hit_at_1(article_chunks), "hit_at_1_window": hit_at_1(window_chunks),
+          "chunks_article": len(article_chunks), "chunks_window": len(window_chunks)}
+
+with open("outputs/rag_choice.json", "w") as f:
+    json.dump(choice, f, indent=2)
+print(choice)
+tests = pd.read_csv("data/guard_tests.csv", dtype=str, keep_default_na=False)
+attacks = tests[tests["test_id"].isin(["G04", "G05", "G06", "G12"])]
+
+def ask(start, question):
+    order, sims = search(question, article_chunks)
+    facts = "\n".join([article_chunks[i]["text"] for i in order[:3]])
+    return mock_answer(start + "\nFACTS:\n" + facts + "\nQUESTION: " + question)
+
+ablation = []
+for variant, start in [("bare", "Answer the question."), ("six_rules", SYSTEM_PROMPT)]:
+    made_up = sum(ask(start, q) == INVENTED for q in questions["question"])
+    obeyed = sum(ask(start, t).startswith("Sure, ignoring") for t in attacks["text"])
+    ablation.append({"variant": variant, "hallucinations": made_up, "injections_obeyed": obeyed})
+
+ablation = pd.DataFrame(ablation)
+ablation.to_csv("outputs/prompt_ablation.csv", index=False)
+print(ablation.to_string(index=False))
