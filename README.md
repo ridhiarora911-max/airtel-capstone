@@ -9,6 +9,9 @@ python generate_data.py
 python part_a_ingest.py
 python part_a_clean.py
 python schema_check.py
+python build_db.py
+python run_queries.py
+python part_b_reconcile.py
 python guards.py
 python rag.py
 pytest -q tests/test_app.py > outputs/pytest_app.txt
@@ -36,3 +39,16 @@ Three findings would distort a churn model the most. First, contract has 13 diff
 ## A-2
 
 I filled missing monthly charges with the median of the same plan (MAE INR 50.25). The global mean (INR 194.38) and global median (INR 187.15) were much worse, so using the global mean would add about INR 144 of error for each filled subscriber. The cost of my choice is that it depends on the plan ID being correct. The global median would be better if plan IDs were unreliable or a plan had very few customers.
+## B-1
+
+For a nightly job on 100 million rows I would use DuckDB. My measured times were: q07 SQLite 0.0163 s, pandas 0.0082 s, DuckDB 0.0109 s; q08 SQLite 0.1682 s, pandas 0.1097 s, DuckDB 0.0159 s. pandas was fastest on q07, but it keeps the data in memory, which is risky at that size. These times come from a small table, so they do not prove how each engine behaves on 100 million rows. The cost of DuckDB is one more library to install and maintain.
+
+In q05, UNION ALL gives 1,501 and UNION gives 1,261, because 240 subscribers raised both billing and router tickets. UNION ALL is right for counting every entry from both lists. UNION is right for counting each subscriber once.
+
+## B-2
+
+- fk_unknown_plan: stops a subscriber on a plan that does not exist; otherwise they would be missing from plan reports.
+- pk_duplicate: stops the same subscriber ID twice; otherwise the customer would be counted and scored twice.
+- unique_phone: stops two subscribers sharing a phone number; otherwise the team could call the wrong person.
+- not_null_name: stops a subscriber without a name; otherwise the care agent could not identify or greet them.
+- fk_unknown_subscriber: stops a ticket for a customer who does not exist; otherwise ticket totals would include orphan records.
